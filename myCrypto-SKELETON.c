@@ -3,11 +3,11 @@ My Cryptographic Library
 
 FILE:   myCrypto.c
 
-Written By:  Team #   MUST WRITE YOUR TEAM NUMBER HERE
-     1- MUST WRITE YOUR FULL NAME
-     2- MUST WRITE YOUR FULL NAME
+Written By:  Team # 10
+     1- Sammi Reese
+     2- Hanson Smith
 
-Submitted on: 
+Submitted on:
 ----------------------------------------------------------------------------*/
 
 #include "myCrypto.h"
@@ -26,11 +26,97 @@ void handleErrors( char *msg)
 
 /*
 
-    Y O U R       P R E V I O U S      C O D E 
+    Y O U R       P R E V I O U S      C O D E
 
             G O E S        H E R E
 
 */
+
+unsigned encrypt(uint8_t *pPlainText, unsigned plainText_len, const uint8_t *key, const uint8_t *iv, uint8_t *pCipherText)
+{
+    int status;
+    unsigned len = 0, encryptedLen = 0;
+
+    /* create and initalize the context*/
+    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+    if (!ctx)
+    {
+        handleErrors("encrypt: failed to create CTX");
+    }
+
+    //initialize the encryption operation
+    status = EVP_EncryptInit_ex( ctx, ALGORITHM(), NULL, key, iv);
+    if (status != 1) {
+        handleErrors("encrypt: failed to EncryptInit_ex");
+    }
+
+    //call EncryptUpdate as many times as needed (inside a loop) to perform regular encryption
+    status = EVP_EncryptUpdate(ctx, pCipherText, &len, pPlainText, plainText_len);
+    if (status != 1) {
+        handleErrors("encrypt: failed to EncryptUpdate");
+    }
+    encryptedLen += len;
+
+    //if additional ciphertext may still be generated
+    //the pCipherText pointer must first advanced forward
+    pCipherText += len;
+
+    //finalize the encryption
+    status = EVP_EncryptFinal_ex( ctx, pCipherText, &len);
+    if (status != 1) {
+        handleErrors("encrypt: failed to EncryptFinal_ex");
+    }
+    encryptedLen += len; // len could be 0 if none was generated
+
+    /*clean up*/
+    EVP_CIPHER_CTX_free(ctx);
+
+    return encryptedLen;
+}
+
+//-----------------------------------------------------------------------------
+//Decrypt the cipher text stored at 'pCipherText' into the
+//caller-allocated memory at 'pDecryptedText'
+//Caller must allocate sufficient memory for the decrypted text
+//Returns size of the decrypted text in bytes
+
+unsigned decrypt(uint8_t *pCipherText, unsigned cipherText_len, const uint8_t *key, const uint8_t *iv, uint8_t *pDecryptedText)
+{
+    int status;
+    unsigned len = 0, decryptedLen = 0;
+
+    /* Create and intialize the context*/
+    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+    if (!ctx)
+        handleErrors("decrypt: failed to create CTX");
+
+    //initalize the decryption operation
+    status = EVP_DecryptInit_ex(ctx, ALGORITHM(), NULL, key, iv);
+    if (status != 1)
+        handleErrors("decrypt: failed to DecryptInit_ex");
+
+    //Call DecryptUpdate as many times as needed (ex. inside a loop)
+    //to perform regular decryption
+    status = EVP_DecryptUpdate(ctx, pDecryptedText, &len, pCipherText, cipherText_len);
+    if (status != 1)
+        handleErrors("decrypt: failed to DecryptUpdate");
+    decryptedLen += len;
+
+    //If additional decrypted text may still be generated,
+    //the pDecrypted pointer must be first advanced forward
+    pDecryptedText += len;
+
+    //finalize decryption
+    status = EVP_DecryptFinal_ex(ctx, pDecryptedText, &len);
+    if (status != 1)
+    handleErrors("decrypt: failed to DecryptFinal_ex");
+
+/* clean up */
+EVP_CIPHER_CTX_free(ctx);
+
+return decryptedLen;
+
+}
 
 //***********************************************************************
 // PA-02
@@ -38,13 +124,13 @@ void handleErrors( char *msg)
 // Sign the 'inData' array into the 'sig' array using the private 'privKey'
 // 'inLen' is the size of the input array in bytes.
 // the '*sig' pointer will be allocated memory large enough to store the signature
-// report the actual length in bytes of the result in 'sigLen' 
+// report the actual length in bytes of the result in 'sigLen'
 //
-// Returns: 
+// Returns:
 //    1 on success, or 0 on ANY REASON OF FAILURE
 
-int privKeySign( uint8_t **sig , size_t *sigLen , EVP_PKEY  *privKey , 
-                 uint8_t *inData , size_t inLen ) 
+int privKeySign( uint8_t **sig , size_t *sigLen , EVP_PKEY  *privKey ,
+                 uint8_t *inData , size_t inLen )
 {
     // Guard against incoming NULL pointers
 
@@ -55,7 +141,7 @@ int privKeySign( uint8_t **sig , size_t *sigLen , EVP_PKEY  *privKey ,
     // EVP_PKEY_CTX_set_rsa_padding(  )
 
     // Determine how big the size of the signature could be
-    size_t cipherLen ; 
+    size_t cipherLen ;
     // EVP_PKEY_sign( )
     // Next allocate memory for the ciphertext
 
@@ -68,18 +154,18 @@ int privKeySign( uint8_t **sig , size_t *sigLen , EVP_PKEY  *privKey ,
 }
 
 //-----------------------------------------------------------------------------
-// Verify that the provided signature in 'sig' when decrypted using 'pubKey' 
+// Verify that the provided signature in 'sig' when decrypted using 'pubKey'
 // matches the data in 'data'
 // Returns 1 if they match, 0 otherwise
 
-int pubKeyVerify( uint8_t *sig , size_t sigLen , EVP_PKEY  *pubKey 
-           , uint8_t *data , size_t dataLen ) 
+int pubKeyVerify( uint8_t *sig , size_t sigLen , EVP_PKEY  *pubKey
+           , uint8_t *data , size_t dataLen )
 {
     // Guard against incoming NULL pointers
     if ( !sig ||  !pubKey  ||  !data  )
     {
-        printf(  "\n******* pkeySign received some NULL pointers\n" ); 
-        return 0 ; 
+        printf(  "\n******* pkeySign received some NULL pointers\n" );
+        return 0 ;
     }
 
     // Create and Initialize a context for RSA public-key signature verification
@@ -92,7 +178,7 @@ int pubKeyVerify( uint8_t *sig , size_t sigLen , EVP_PKEY  *pubKey
     // Verify the signature vs the incoming data using this context
     int decision = EVP_PKEY_verify( /* .... */ ) ;
 
-    //  free any dynamically-allocated objects 
+    //  free any dynamically-allocated objects
 
     return decision ;
 
@@ -111,11 +197,11 @@ size_t fileDigest( int fd_in , int fd_out , uint8_t *digest )
     size_t nBytes ;
     unsigned int  mdLen ;
 
-	// Use EVP_MD_CTX_create() to create new hashing context    
+	// Use EVP_MD_CTX_create() to create new hashing context
     // EVP_MD_CTX_new()
-    
-    // Initialize the context using EVP_DigestInit() so that it deploys 
-	// the HASH_ALGORITHM() hashing function 
+
+    // Initialize the context using EVP_DigestInit() so that it deploys
+	// the HASH_ALGORITHM() hashing function
     // EVP_DigestInit(  )
 
     while ( 1 )   // Loop until end-of input file
@@ -123,15 +209,14 @@ size_t fileDigest( int fd_in , int fd_out , uint8_t *digest )
         // Read a chund of input from fd_in. Exit the loop when End-of-File is reached
 
         // VP_DigestUpdate( )
-        
+
         // if ( fd_out > 0 ) send the above chunk of data to fd_out
-            
+
     }
 
     // EVP_DigestFinal( )
-    
+
     // EVP_MD_CTX_destroy( );
 
     return mdLen ;
 }
-

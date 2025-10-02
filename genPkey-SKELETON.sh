@@ -2,14 +2,14 @@
 
 # "Script to Generate RSA Public/Private key Pair"
 
-# "Written By:  1- MUST WRITE YOUR NAME(s) HERE ( OR LOSE SOME POINTS )
+# "Written By:  1- Sammi Reese, Hanson Smith
 
 echo
 echo
 
 # Generate  2048-bit public/private key-pair for Amal
 cd amal
-rm -f *.pem 
+rm -f *.pem
 openssl genpkey      .... missing stuff goes here
 openssl rsa     -in  .... missing stuff goes here
 
