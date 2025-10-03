@@ -23,15 +23,6 @@ void handleErrors( char *msg)
     exit(-1);
 }
 
-
-/*
-
-    Y O U R       P R E V I O U S      C O D E
-
-            G O E S        H E R E
-
-*/
-
 unsigned encrypt(uint8_t *pPlainText, unsigned plainText_len, const uint8_t *key, const uint8_t *iv, uint8_t *pCipherText)
 {
     int status;
@@ -133,20 +124,41 @@ int privKeySign( uint8_t **sig , size_t *sigLen , EVP_PKEY  *privKey ,
                  uint8_t *inData , size_t inLen )
 {
     // Guard against incoming NULL pointers
-
+    if (!sig || !sigLen || !privKey || !inData) {
+        return 0;
+    }
     // Create and Initialize a context for RSA private-key signing
-    EVP_PKEY_CTX *ctx;
-    // EVP_PKEY_CTX_new( );
-    // EVP_PKEY_sign_init( )
-    // EVP_PKEY_CTX_set_rsa_padding(  )
+    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new(privKey, NULL);
+    if (!ctx) {
+        handleErrors("PrivKeySign: Failed to create ctx");
+        return 0;
+    }
+
+    if (EVP_PKEY_sign_init(ctx) <= 0) {
+        handleErrors("PrivKeySign: Failed to sign init");
+        EVP_PKEY_CTX_free(ctx);
+        return 0;
+    }
+
+    EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PADDING);
 
     // Determine how big the size of the signature could be
-    size_t cipherLen ;
-    // EVP_PKEY_sign( )
+    size_t cipherLen;
+    if (EVP_PKEY_sign(ctx, NULL, &cipherLen, inData, inLen) <= 0){
+        handleErrors("PrivKeySign: Failed to determine size of signature");
+        EVP_PKEY_CTX_free(ctx);
+        return 0;
+    }
+
     // Next allocate memory for the ciphertext
-
+    *sig = malloc(cipherLen);
+    *sigLen = cipherLen;
     // Now, actually sign the inData using EVP_PKEY_sign( )
-
+    if (EVP_PKEY_sign(ctx, *sig, sigLen, inData, inLen) <= 0) {
+        handleErrors("PrivKeySign: Failed to sign the inData");
+        EVP_PKEY_CTX_free(ctx);
+        return 0;
+    }
     // All is good
     EVP_PKEY_CTX_free( ctx );     // remember to do this if any failure is encountered above
 

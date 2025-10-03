@@ -51,7 +51,7 @@ int main(int argc, char *argv[])
     BIO_dump_fp(log, digest, mdLen);
 
     // Get Amal's RSA private key generated outside this program using the opessl tool
-
+    rsa_privK =
     // Call privKeySign() to sign the digest using Amal's private key
     uint8_t *signature = NULL;
     size_t signature_len;
