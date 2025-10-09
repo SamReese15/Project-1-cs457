@@ -140,7 +140,11 @@ int privKeySign( uint8_t **sig , size_t *sigLen , EVP_PKEY  *privKey ,
         return 0;
     }
 
-    EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PADDING);
+    if (EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PADDING) < 0) {
+        handleErrors("PrivKeySign: Failed to set padding");
+        EVP_PKEY_CTX_free(ctx);
+        return 0;
+    }
 
     // Determine how big the size of the signature could be
     size_t cipherLen;
@@ -152,11 +156,16 @@ int privKeySign( uint8_t **sig , size_t *sigLen , EVP_PKEY  *privKey ,
 
     // Next allocate memory for the ciphertext
     *sig = malloc(cipherLen);
+    if (!*sig) {
+        handleErrors("PrivKeySign: Could not allocate memory for signature");
+        EVP_PKEY_CTX_free(ctx);
+    }
     *sigLen = cipherLen;
     // Now, actually sign the inData using EVP_PKEY_sign( )
     if (EVP_PKEY_sign(ctx, *sig, sigLen, inData, inLen) <= 0) {
         handleErrors("PrivKeySign: Failed to sign the inData");
         EVP_PKEY_CTX_free(ctx);
+        free(*sig);
         return 0;
     }
     // All is good
