@@ -185,24 +185,31 @@ int pubKeyVerify( uint8_t *sig , size_t sigLen , EVP_PKEY  *pubKey
     // Guard against incoming NULL pointers
     if ( !sig ||  !pubKey  ||  !data  )
     {
-        printf(  "\n******* pkeySign received some NULL pointers\n" );
+        printf(  "\n******* pubKeyVerify received some NULL pointers\n" );
         return 0 ;
     }
 
     // Create and Initialize a context for RSA public-key signature verification
-    EVP_PKEY_CTX *ctx;
+    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new(pubKey, NULL);
+    if (!ctx) 
+        return 0;
 
-    // EVP_PKEY_CTX_new( );
-    // EVP_PKEY_verify_init( )
-    // EVP_PKEY_CTX_set_rsa_padding(  )
+    // Initialize the verify operation
+    if (EVP_PKEY_verify_init(ctx) <= 0) {
+        EVP_PKEY_CTX_free(ctx);
+        return 0;
+    }
+
+    // Set RSA padding
+    EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PADDING);
 
     // Verify the signature vs the incoming data using this context
-    int decision = EVP_PKEY_verify( /* .... */ ) ;
+    int decision = EVP_PKEY_verify(ctx, sig, sigLen, data, dataLen);
 
-    //  free any dynamically-allocated objects
+    // Free any dynamically-allocated objects
+    EVP_PKEY_CTX_free(ctx);
 
-    return decision ;
-
+    return decision;
 }
 
 //-----------------------------------------------------------------------------
@@ -217,27 +224,39 @@ size_t fileDigest( int fd_in , int fd_out , uint8_t *digest )
     EVP_MD_CTX *mdCtx ;
     size_t nBytes ;
     unsigned int  mdLen ;
+    uint8_t buffer[4096]; // Buffer for reading chunks of data
 
-	// Use EVP_MD_CTX_create() to create new hashing context
-    // EVP_MD_CTX_new()
+    // Use EVP_MD_CTX_new() to create new hash context
+    mdCtx = EVP_MD_CTX_new();
+    if (!mdCtx) 
+        return 0;
 
     // Initialize the context using EVP_DigestInit() so that it deploys
-	// the HASH_ALGORITHM() hashing function
-    // EVP_DigestInit(  )
+    // the HASH_ALGORITHM() hashing function
+    EVP_DigestInit(mdCtx, HASH_ALGORITHM());
 
     while ( 1 )   // Loop until end-of input file
     {
-        // Read a chund of input from fd_in. Exit the loop when End-of-File is reached
+        // Read a chunk of input from fd_in. Exit the loop when End-of-File is reached
+        nBytes = read(fd_in, buffer, sizeof(buffer));
+        if (nBytes <= 0) {
+            break; // End of file or error
+        }
 
-        // VP_DigestUpdate( )
+        // EVP_DigestUpdate() with the data we just read
+        EVP_DigestUpdate(mdCtx, buffer, nBytes);
 
         // if ( fd_out > 0 ) send the above chunk of data to fd_out
-
+        if (fd_out > 0) {
+            write(fd_out, buffer, nBytes);
+        }
     }
 
-    // EVP_DigestFinal( )
+    // EVP_DigestFinal() - finalize the digest calculation
+    EVP_DigestFinal(mdCtx, digest, &mdLen);
 
-    // EVP_MD_CTX_destroy( );
+    // EVP_MD_CTX_free() - clean up the context
+    EVP_MD_CTX_free(mdCtx);
 
     return mdLen ;
 }
