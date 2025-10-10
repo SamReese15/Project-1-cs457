@@ -51,12 +51,16 @@ int main(int argc, char *argv[])
     BIO_dump_fp(log, digest, mdLen);
 
     // Get Amal's RSA private key generated outside this program using the opessl tool
-    rsa_privK =
+    EVP_PKEY *rsa_privK = getRSAfromFile("amal_privkey.pem", 0);
+    if (!rsa_privK) {
+        fprintf(stderr, "Failed to load private key\n");
+        exit(-1);
+    }
     // Call privKeySign() to sign the digest using Amal's private key
     uint8_t *signature = NULL;
     size_t signature_len;
 
-    if (!privKeySign(/* .... */))
+    if (!privKeySign(&signature, &signature_len, rsa_privK, digest, mdLen))
     {
         fprintf(log, "Unable to sign digest using Amal's Private key\n");
         EVP_PKEY_free(rsa_privK);
@@ -68,8 +72,18 @@ int main(int argc, char *argv[])
 
     // send the signature to Basim via the Control Pipe as a stream of bytes
     // First its length, then the signature itself
+    if (write(fd_ctrl, &signature_len, sizeof(signature_len)) != sizeof(signature_len)) {
+        fprintf(stderr, "Failed to write signature length\n");
+    }
+
+    if (write(fd_ctrl, signature, signature_len) != signature_len) {
+        fprintf(stderr, "Failed to write signature\n");
+    }
 
     // Close all files & Free all dynamically allocated objects
-
+    EVP_PKEY_free(rsa_privK);
+    free(signature);
+    close(fd_in);
+    fclose(log);
     return 0;
 }
